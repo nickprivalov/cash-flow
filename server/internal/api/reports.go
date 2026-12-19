@@ -197,10 +197,10 @@ func (s *Server) routesReports(auth func(string, handlerFunc)) {
 		case "moneyline":
 			a := args{}
 			type row struct {
-				MoneylineID string `json:"moneylineId"`
-				Name        string `json:"name"`
+				MoneylineID string  `json:"moneylineId"`
+				Name        string  `json:"name"`
 				Color       *string `json:"color"`
-				AmountCents int64  `json:"amountCents"`
+				AmountCents int64   `json:"amountCents"`
 			}
 			rows, _ := s.db.Query(r.Context(), `SELECT m.id, m.name, m.color, sum(-l.amount_cents)::bigint
 				FROM txn_lines l JOIN moneylines m ON m.id = l.moneyline_id LEFT JOIN categories c ON c.id = l.category_id
@@ -328,8 +328,8 @@ func (s *Server) routesReports(auth func(string, handlerFunc)) {
 		}
 		type line struct {
 			Category
-			ActualCents     int64 `json:"actualCents"`
-			AverageCents    int64 `json:"averageCents"`
+			ActualCents  int64 `json:"actualCents"`
+			AverageCents int64 `json:"averageCents"`
 		}
 		out := []line{}
 		for _, c := range cats {

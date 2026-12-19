@@ -33,11 +33,11 @@ type Bucket struct {
 
 // Forecast summarizes when a bucket reaches its target.
 type Forecast struct {
-	APY                  float64             `json:"apy"`
-	Planned              finance.Projection  `json:"planned"`
-	Historical           finance.Projection  `json:"historical"`
-	RequiredMonthlyCents *int64              `json:"requiredMonthlyCents"` // to hit targetDate
-	OnTrack              *bool               `json:"onTrack"`
+	APY                  float64            `json:"apy"`
+	Planned              finance.Projection `json:"planned"`
+	Historical           finance.Projection `json:"historical"`
+	RequiredMonthlyCents *int64             `json:"requiredMonthlyCents"` // to hit targetDate
+	OnTrack              *bool              `json:"onTrack"`
 }
 
 const bucketSelect = `SELECT b.id, b.moneyline_id, b.name, b.target_cents, b.target_date::text, b.monthly_contribution_cents,

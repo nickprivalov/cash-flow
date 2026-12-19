@@ -123,10 +123,10 @@ type Connection struct {
 
 // AccountSet is the /accounts response.
 type AccountSet struct {
-	Errors      []string     `json:"errors"`
+	Errors      []string                     `json:"errors"`
 	ErrList     []struct{ Code, Msg string } `json:"errlist"`
-	Connections []Connection `json:"connections"`
-	Accounts    []Account    `json:"accounts"`
+	Connections []Connection                 `json:"connections"`
+	Accounts    []Account                    `json:"accounts"`
 }
 
 // Messages returns every error string the server reported.

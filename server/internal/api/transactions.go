@@ -334,14 +334,14 @@ func (s *Server) routesTransactions(auth func(string, handlerFunc)) {
 			return err
 		}
 		var b struct {
-			MoneylineID optional[string] `json:"moneylineId"`
-			PostedOn    optional[string] `json:"postedOn"`
-			AmountCents optional[int64]  `json:"amountCents"`
-			Payee       optional[string] `json:"payee"`
-			Description optional[string] `json:"description"`
-			CategoryID  optional[string] `json:"categoryId"`
-			Notes       optional[string] `json:"notes"`
-			Pending     optional[bool]   `json:"pending"`
+			MoneylineID optional[string]      `json:"moneylineId"`
+			PostedOn    optional[string]      `json:"postedOn"`
+			AmountCents optional[int64]       `json:"amountCents"`
+			Payee       optional[string]      `json:"payee"`
+			Description optional[string]      `json:"description"`
+			CategoryID  optional[string]      `json:"categoryId"`
+			Notes       optional[string]      `json:"notes"`
+			Pending     optional[bool]        `json:"pending"`
 			Splits      optional[[]splitBody] `json:"splits"`
 		}
 		if err := readJSON(r, &b); err != nil {
