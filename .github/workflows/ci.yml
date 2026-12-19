@@ -27,7 +27,18 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v5
+      # The repo uses SHA-256 object IDs; actions/checkout inits a SHA-1 repo and can't fetch them.
+      - name: Checkout (SHA-256 repo)
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 --no-tags origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log --oneline -1
       - uses: actions/setup-go@v6
         with:
           go-version-file: server/go.mod
@@ -46,7 +57,18 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      # The repo uses SHA-256 object IDs; actions/checkout inits a SHA-1 repo and can't fetch them.
+      - name: Checkout (SHA-256 repo)
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 --no-tags origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log --oneline -1
       - uses: actions/setup-node@v5
         with:
           node-version: 24
