@@ -385,10 +385,17 @@ func (s *Server) routesTransactions(auth func(string, handlerFunc)) {
 		if b.Pending.Set && b.Pending.Value != nil {
 			p.set("pending", *b.Pending.Value)
 		}
+		// Categorizing or splitting a transfer turns it back into spending/income: drop its transfer link too.
+		unlink := (b.CategoryID.Set && b.CategoryID.Value != nil) || (b.Splits.Set && b.Splits.Value != nil && len(*b.Splits.Value) > 0)
 		err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 			if len(p.sets) > 0 {
 				sql := "UPDATE transactions SET " + strings.Join(p.sets, ", ") + " WHERE id = " + p.a.add(id)
 				if _, err := tx.Exec(r.Context(), sql, p.a...); err != nil {
+					return err
+				}
+			}
+			if unlink {
+				if err := unlinkPeers(r.Context(), tx, []string{id}); err != nil {
 					return err
 				}
 			}
@@ -469,12 +476,19 @@ func (s *Server) routesTransactions(auth func(string, handlerFunc)) {
 		switch b.Action {
 		case "categorize":
 			p := a.add(b.CategoryID)
-			tag, err := s.db.Exec(r.Context(), `UPDATE transactions SET category_id = `+p+`, is_transfer = false WHERE `+visible+
-				` AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id)`, a...)
+			err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
+				rows, _ := tx.Query(r.Context(), `UPDATE transactions SET category_id = `+p+`, is_transfer = false WHERE `+visible+
+					` AND NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = transactions.id) RETURNING id`, a...)
+				ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				if err != nil {
+					return err
+				}
+				n = int64(len(ids))
+				return unlinkPeers(r.Context(), tx, ids)
+			})
 			if err != nil {
 				return err
 			}
-			n = tag.RowsAffected()
 		case "delete":
 			err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 				rows, _ := tx.Query(r.Context(), `SELECT id FROM transactions WHERE `+visible, a...)
@@ -560,14 +574,23 @@ func (s *Server) routesTransactions(auth func(string, handlerFunc)) {
 }
 
 // linkTransfer clears old links on both sides, then marks (and optionally pairs) the transfer.
+// unlinkPeers clears the transfer link on the given transactions and on whatever they were linked to.
+func unlinkPeers(ctx context.Context, tx pgx.Tx, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE transactions SET transfer_peer_id = NULL
+		WHERE transfer_peer_id = ANY($1::uuid[]) OR id = ANY($1::uuid[])`, ids)
+	return err
+}
+
 func linkTransfer(ctx context.Context, tx pgx.Tx, id string, isTransfer bool, peerID *string) error {
 	ids := []string{id}
 	if peerID != nil {
 		ids = append(ids, *peerID)
 	}
 	// Unlink old peers of either side.
-	if _, err := tx.Exec(ctx, `UPDATE transactions SET transfer_peer_id = NULL
-		WHERE transfer_peer_id = ANY($1::uuid[]) OR id = ANY($1::uuid[])`, ids); err != nil {
+	if err := unlinkPeers(ctx, tx, ids); err != nil {
 		return err
 	}
 	if !isTransfer {

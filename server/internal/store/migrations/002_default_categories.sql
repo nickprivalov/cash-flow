@@ -1,15 +1,16 @@
 -- Starter categories. Rename, delete or add your own in the app.
+-- Parent colors are the validated dark-mode categorical palette (CVD-safe in this order).
 WITH parents(name, kind, color, icon, sort_order) AS (
   VALUES
-    ('Income',        'income',  '#4dd0e1', 'payments',        0),
-    ('Housing',       'expense', '#ffb74d', 'home',            1),
-    ('Food',          'expense', '#ff8a65', 'restaurant',      2),
-    ('Transport',     'expense', '#81c784', 'directions_car',  3),
-    ('Bills',         'expense', '#9575cd', 'receipt_long',    4),
-    ('Shopping',      'expense', '#f06292', 'shopping_bag',    5),
-    ('Health',        'expense', '#4db6ac', 'favorite',        6),
-    ('Entertainment', 'expense', '#ba68c8', 'theaters',        7),
-    ('Personal',      'expense', '#90a4ae', 'person',          8)
+    ('Income',        'income',  '#338ced', 'payments',        0),
+    ('Housing',       'expense', '#338ced', 'home',            1),
+    ('Food',          'expense', '#e76624', 'restaurant',      2),
+    ('Transport',     'expense', '#00a888', 'directions_car',  3),
+    ('Bills',         'expense', '#d28e05', 'receipt_long',    4),
+    ('Shopping',      'expense', '#e24d8b', 'shopping_bag',    5),
+    ('Health',        'expense', '#0aac23', 'favorite',        6),
+    ('Entertainment', 'expense', '#9887ef', 'theaters',        7),
+    ('Personal',      'expense', '#eb6263', 'person',          8)
 ),
 ins AS (
   INSERT INTO categories (name, kind, color, icon, sort_order)

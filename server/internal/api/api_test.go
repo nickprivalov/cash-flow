@@ -247,6 +247,17 @@ func TestHouseholdFlow(t *testing.T) {
 			t.Fatalf("owner's own view should show the private peer: %+v", tx.TransferPeer)
 		}
 	}
+	// Categorizing one side turns it back into income and drops the link on both sides.
+	var recat Transaction
+	nick.do("PATCH", "/api/transactions/"+jointIn.ID, map[string]any{"categoryId": catID("Other income")}, 200, &recat)
+	if recat.IsTransfer || recat.TransferPeer != nil {
+		t.Fatalf("categorized transfer should be unlinked: %+v", recat)
+	}
+	var peer Transaction
+	nick.do("POST", "/api/transactions/"+privOut.ID+"/transfer", map[string]any{"isTransfer": true}, 200, &peer)
+	if peer.TransferPeer != nil {
+		t.Fatalf("peer should have lost its link: %+v", peer.TransferPeer)
+	}
 
 	// --- splits ---
 	nick.do("PATCH", "/api/transactions/"+groceryTxn.ID, map[string]any{"splits": []map[string]any{

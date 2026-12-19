@@ -214,6 +214,9 @@ func (s *Server) parseView(ctx context.Context, r *http.Request) (view, error) {
 	if v == "" || v == "household" {
 		return view{household: true}, nil
 	}
+	if v == "all" {
+		return view{all: true}, nil // everything the user can see (pickers, not totals)
+	}
 	if !isUUID(v) {
 		return view{}, badRequest("view must be 'household' or a user id")
 	}
