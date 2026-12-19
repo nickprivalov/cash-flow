@@ -1,0 +1,15 @@
+# deps / builds
+node_modules/
+web/dist/
+web/.angular/
+server/web/dist/*
+!server/web/dist/.gitkeep
+/cashflow
+/server/cashflow
+e2e/screenshots/
+test-results/
+
+# local config
+.env
+*.local
+.DS_Store
