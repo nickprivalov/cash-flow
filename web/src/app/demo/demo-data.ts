@@ -7,7 +7,7 @@ export interface DInstitution { id: string; name: string; domain: string | null;
 export interface DMoneyline {
   id: string; name: string; kind: MoneylineKind; ownerId: string | null; isPrivate: boolean; institutionId: string | null;
   interestRate: number | null; creditLimitCents: number | null; paymentCents: number | null; color: string | null;
-  notes: string; archived: boolean; sortOrder: number; createdAt: string;
+  notes: string; callout: string; calloutUntil: string | null; archived: boolean; sortOrder: number; createdAt: string;
 }
 export interface DBalance { id: string; moneylineId: string; asOf: string; balanceCents: number; availableCents: number | null; source: 'manual' | 'simplefin' | 'import' }
 export interface DTxn {
@@ -50,7 +50,7 @@ export interface DemoDB {
   ignored: string[]; // "moneylineId|externalId"
 }
 
-export const DEMO_VERSION = 1;
+export const DEMO_VERSION = 2;
 
 let counter = 0;
 export function newId(prefix = 'd'): string {
@@ -141,12 +141,14 @@ export function buildSeed(): DemoDB {
   let order = 0;
   const ml = (p: Partial<DMoneyline> & Pick<DMoneyline, 'name' | 'kind'>): DMoneyline => ({
     id: newId(), ownerId: null, isPrivate: false, institutionId: null, interestRate: null, creditLimitCents: null, paymentCents: null,
-    color: null, notes: '', archived: false, sortOrder: order++, createdAt, ...p,
+    color: null, notes: '', callout: '', calloutUntil: null, archived: false, sortOrder: order++, createdAt, ...p,
   });
   const checking = ml({ name: 'Joint Checking', kind: 'checking', institutionId: riverbend.id, color: '#338ced' });
-  const savings = ml({ name: 'Joint Savings', kind: 'savings', institutionId: riverbend.id, interestRate: 4.1, color: '#00a888' });
-  const alexCard = ml({ name: 'Alex Rewards Card', kind: 'credit_card', ownerId: alex.id, institutionId: summit.id, interestRate: 22.9, creditLimitCents: 800000, paymentCents: 0, color: '#e76624' });
-  const jordanCard = ml({ name: 'Jordan Cashback Card', kind: 'credit_card', ownerId: jordan.id, institutionId: northstar.id, interestRate: 19.4, creditLimitCents: 600000, color: '#e24d8b' });
+  const savings = ml({ name: 'Joint Savings', kind: 'savings', institutionId: riverbend.id, interestRate: 4.1, color: '#00a888', callout: 'Keep $500 minimum' });
+  const alexCard = ml({ name: 'Alex Rewards Card', kind: 'credit_card', ownerId: alex.id, institutionId: summit.id, interestRate: 22.9, creditLimitCents: 800000, paymentCents: 0, color: '#e76624',
+    callout: '0% APR on purchases', calloutUntil: addDays(today, 45) });
+  const jordanCard = ml({ name: 'Jordan Cashback Card', kind: 'credit_card', ownerId: jordan.id, institutionId: northstar.id, interestRate: 19.4, creditLimitCents: 600000, color: '#e24d8b',
+    callout: 'No annual fee first year', calloutUntil: addMonths(today, 7) });
   const alexPrivate = ml({ name: 'Alex Fun Money', kind: 'checking', ownerId: alex.id, isPrivate: true, institutionId: riverbend.id, color: '#9887ef', notes: 'Private: only Alex sees this.' });
   const jordanSavings = ml({ name: 'Jordan Savings', kind: 'savings', ownerId: jordan.id, institutionId: northstar.id, interestRate: 4.3, color: '#0aac23' });
   const carLoan = ml({ name: 'Car Loan', kind: 'auto_loan', institutionId: riverbend.id, interestRate: 5.9, paymentCents: 38500, color: '#d28e05' });

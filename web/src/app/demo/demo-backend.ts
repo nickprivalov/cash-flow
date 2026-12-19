@@ -436,6 +436,15 @@ export class DemoBackend {
 
   private bucketBalance = (id: string) => this.db.entries.reduce((s, e) => (e.bucketId === id ? s + e.amountCents : s), 0);
 
+  /** Mirrors the server: visible note ≤ 80 chars, end date YYYY-MM-DD or none. */
+  private calloutFields(b: Record<string, unknown>) {
+    const raw = typeof b['callout'] === 'string' ? b['callout'].trim() : '';
+    if (raw.length > 80) throw bad('visible note is limited to 80 characters');
+    const until = b['calloutUntil'];
+    if (until != null && until !== '' && !validDate(until)) throw bad('invalid visible note date');
+    return { callout: raw, calloutUntil: validDate(until) ? until : null };
+  }
+
   private moneylineOut(m: DMoneyline) {
     const snaps = this.db.balances.filter((b) => b.moneylineId === m.id).sort((a, b) => b.asOf.localeCompare(a.asOf));
     const buckets = this.db.buckets.filter((b) => b.moneylineId === m.id && !b.archived);
@@ -702,7 +711,7 @@ export class DemoBackend {
       const m: DMoneyline = {
         id: newId(), name, kind: b['kind'] as DMoneyline['kind'], ownerId, isPrivate, institutionId: (b['institutionId'] as string) ?? null,
         interestRate: (b['interestRate'] as number) ?? null, creditLimitCents: (b['creditLimitCents'] as number) ?? null,
-        paymentCents: (b['paymentCents'] as number) ?? null, color: (b['color'] as string) ?? null, notes: str(b['notes'], 2000), archived: false,
+        paymentCents: (b['paymentCents'] as number) ?? null, color: (b['color'] as string) ?? null, notes: str(b['notes'], 2000), ...this.calloutFields(b), archived: false,
         sortOrder: db().moneylines.length, createdAt: new Date().toISOString(),
       };
       db().moneylines.push(m);
@@ -734,6 +743,11 @@ export class DemoBackend {
         if (has(b, k)) (m as unknown as Record<string, unknown>)[k] = b[k] ?? null;
       }
       if (has(b, 'notes')) m.notes = str(b['notes'], 2000);
+      if (has(b, 'callout') || has(b, 'calloutUntil')) {
+        const c = this.calloutFields({ callout: has(b, 'callout') ? b['callout'] : m.callout, calloutUntil: has(b, 'calloutUntil') ? b['calloutUntil'] : m.calloutUntil });
+        m.callout = c.callout;
+        m.calloutUntil = c.calloutUntil;
+      }
       if (has(b, 'archived')) m.archived = !!b['archived'];
       if (has(b, 'isPrivate')) m.isPrivate = !!b['isPrivate'];
       if (m.isPrivate && m.ownerId !== this.meId()) throw bad('only your own moneylines can be private');
@@ -1411,7 +1425,7 @@ export class DemoBackend {
         const inst = db().institutions.find((i) => i.connectionId === a.connectionId && i.name === a.institutionName);
         const m: DMoneyline = {
           id: newId(), name: str(create.name, 120), kind: create.kind as DMoneyline['kind'], ownerId: create.ownerId, isPrivate: create.isPrivate,
-          institutionId: inst?.id ?? null, interestRate: null, creditLimitCents: null, paymentCents: null, color: null, notes: '', archived: false,
+          institutionId: inst?.id ?? null, interestRate: null, creditLimitCents: null, paymentCents: null, color: null, notes: '', callout: '', calloutUntil: null, archived: false,
           sortOrder: db().moneylines.length, createdAt: new Date().toISOString(),
         };
         db().moneylines.push(m);

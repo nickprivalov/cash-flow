@@ -26,6 +26,10 @@ export interface Moneyline {
   paymentCents: number | null;
   color: string | null;
   notes: string;
+  /** Short note shown on cards, e.g. "0% APR until 03/2027". */
+  callout: string;
+  /** Optional end date (YYYY-MM-DD) for the callout. */
+  calloutUntil: string | null;
   archived: boolean;
   sortOrder: number;
   linked: boolean;
@@ -49,6 +53,8 @@ export interface MoneylineInput {
   paymentCents?: number | null;
   color?: string | null;
   notes?: string;
+  callout?: string;
+  calloutUntil?: string | null;
   archived?: boolean;
   openingBalanceCents?: number | null;
   openingBalanceDate?: string;

@@ -136,6 +136,28 @@ func TestHouseholdFlow(t *testing.T) {
 	// Nobody can make someone else's moneyline private.
 	wife.do("POST", "/api/moneylines", map[string]any{"name": "Sneaky", "kind": "cash", "ownerId": me.ID, "isPrivate": true}, 400, nil)
 
+	// Visible note: set on create, validated, cleared by PATCH.
+	if card.Callout != "" || card.CalloutUntil != nil {
+		t.Fatalf("new card should have no callout: %+v", card)
+	}
+	wife.do("PATCH", "/api/moneylines/"+card.ID, map[string]any{"callout": " 0% APR until 03/2027 ", "calloutUntil": "2027-03-31"}, 200, &card)
+	if card.Callout != "0% APR until 03/2027" || card.CalloutUntil == nil || *card.CalloutUntil != "2027-03-31" {
+		t.Fatalf("callout not saved: %q %v", card.Callout, card.CalloutUntil)
+	}
+	wife.do("PATCH", "/api/moneylines/"+card.ID, map[string]any{"calloutUntil": "03/2027"}, 400, nil)
+	wife.do("PATCH", "/api/moneylines/"+card.ID, map[string]any{"callout": strings.Repeat("x", 81)}, 400, nil)
+	var promo Moneyline
+	wife.do("POST", "/api/moneylines", map[string]any{"name": "Promo Card", "kind": "credit_card", "ownerId": partner.ID,
+		"callout": "Annual fee waived", "calloutUntil": ""}, 201, &promo)
+	if promo.Callout != "Annual fee waived" || promo.CalloutUntil != nil {
+		t.Fatalf("promo callout = %q %v", promo.Callout, promo.CalloutUntil)
+	}
+	wife.do("PATCH", "/api/moneylines/"+promo.ID, map[string]any{"callout": "", "calloutUntil": nil}, 200, &promo)
+	if promo.Callout != "" {
+		t.Fatalf("callout not cleared: %q", promo.Callout)
+	}
+	wife.do("DELETE", "/api/moneylines/"+promo.ID, nil, 200, nil)
+
 	var list []Moneyline
 	wife.do("GET", "/api/moneylines?view=household", nil, 200, &list)
 	if names(list) != "Her Card,Joint Checking" {

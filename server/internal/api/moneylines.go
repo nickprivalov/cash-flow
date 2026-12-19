@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,8 @@ type Moneyline struct {
 	PaymentCents     *int64    `json:"paymentCents"`
 	Color            *string   `json:"color"`
 	Notes            string    `json:"notes"`
+	Callout          string    `json:"callout"`
+	CalloutUntil     *string   `json:"calloutUntil"`
 	Archived         bool      `json:"archived"`
 	SortOrder        int       `json:"sortOrder"`
 	Linked           bool      `json:"linked"`
@@ -38,7 +41,7 @@ type Moneyline struct {
 }
 
 const moneylineSelect = `SELECT m.id, m.name, m.kind, m.owner_id, ou.display_name, m.is_private, m.institution_id, i.name,
-	m.currency, m.interest_rate::float8, m.credit_limit_cents, m.payment_cents, m.color, m.notes, m.archived, m.sort_order,
+	m.currency, m.interest_rate::float8, m.credit_limit_cents, m.payment_cents, m.color, m.notes, m.callout, m.callout_until::text, m.archived, m.sort_order,
 	EXISTS (SELECT 1 FROM simplefin_accounts sa WHERE sa.moneyline_id = m.id),
 	(SELECT b.available_cents FROM balances b WHERE b.moneyline_id = m.id ORDER BY b.as_of DESC LIMIT 1),
 	COALESCE((SELECT sum(e.amount_cents) FROM bucket_entries e JOIN buckets bk ON bk.id = e.bucket_id
@@ -52,7 +55,7 @@ const moneylineSelect = `SELECT m.id, m.name, m.kind, m.owner_id, ou.display_nam
 func scanMoneyline(row pgx.CollectableRow) (Moneyline, error) {
 	var m Moneyline
 	err := row.Scan(&m.ID, &m.Name, &m.Kind, &m.OwnerID, &m.OwnerName, &m.IsPrivate, &m.InstitutionID, &m.InstitutionName,
-		&m.Currency, &m.InterestRate, &m.CreditLimitCents, &m.PaymentCents, &m.Color, &m.Notes, &m.Archived, &m.SortOrder,
+		&m.Currency, &m.InterestRate, &m.CreditLimitCents, &m.PaymentCents, &m.Color, &m.Notes, &m.Callout, &m.CalloutUntil, &m.Archived, &m.SortOrder,
 		&m.Linked, &m.AvailableCents, &m.AllocatedCents, &m.BucketCount, &m.CreatedAt)
 	m.Class = "asset"
 	if finance.IsLiability(m.Kind) {
@@ -150,10 +153,33 @@ type moneylineBody struct {
 	PaymentCents        optional[int64]   `json:"paymentCents"`
 	Color               optional[string]  `json:"color"`
 	Notes               optional[string]  `json:"notes"`
+	Callout             optional[string]  `json:"callout"`
+	CalloutUntil        optional[string]  `json:"calloutUntil"`
 	Archived            optional[bool]    `json:"archived"`
 	SortOrder           optional[int]     `json:"sortOrder"`
 	OpeningBalanceCents *int64            `json:"openingBalanceCents"`
 	OpeningBalanceDate  string            `json:"openingBalanceDate"`
+}
+
+const maxCallout = 80
+
+// checkCallout validates the visible note and its optional end date.
+func checkCallout(b *moneylineBody) error {
+	if b.Callout.Value != nil && len([]rune(strings.TrimSpace(*b.Callout.Value))) > maxCallout {
+		return badRequest("visible note is limited to 80 characters")
+	}
+	if b.CalloutUntil.Value != nil && *b.CalloutUntil.Value != "" && !validDate(*b.CalloutUntil.Value) {
+		return badRequest("invalid visible note date")
+	}
+	return nil
+}
+
+// calloutUntil maps "" to NULL.
+func calloutUntil(v *string) *string {
+	if v == nil || *v == "" {
+		return nil
+	}
+	return v
 }
 
 // checkPrivacy: only the owner may make a moneyline private.
@@ -192,13 +218,20 @@ func (s *Server) routesMoneylines(auth func(string, handlerFunc)) {
 		if err := checkPrivacy(u, b.OwnerID.Value, private); err != nil {
 			return err
 		}
+		if err := checkCallout(&b); err != nil {
+			return err
+		}
+		callout := ""
+		if b.Callout.Value != nil {
+			callout = strings.TrimSpace(*b.Callout.Value)
+		}
 		var id string
 		err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 			err := tx.QueryRow(r.Context(), `INSERT INTO moneylines (name, kind, owner_id, is_private, institution_id, interest_rate,
-				credit_limit_cents, payment_cents, color, notes, created_by)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, ''), $11) RETURNING id`,
+				credit_limit_cents, payment_cents, color, notes, callout, callout_until, created_by)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, ''), $11, $12, $13) RETURNING id`,
 				trimmed(*b.Name.Value, 120), *b.Kind.Value, b.OwnerID.Value, private, b.InstitutionID.Value, b.InterestRate.Value,
-				b.CreditLimitCents.Value, b.PaymentCents.Value, b.Color.Value, b.Notes.Value, u.ID).Scan(&id)
+				b.CreditLimitCents.Value, b.PaymentCents.Value, b.Color.Value, b.Notes.Value, callout, calloutUntil(b.CalloutUntil.Value), u.ID).Scan(&id)
 			if err != nil {
 				return err
 			}
@@ -292,6 +325,19 @@ func (s *Server) routesMoneylines(auth func(string, handlerFunc)) {
 				n = *b.Notes.Value
 			}
 			p.set("notes", n)
+		}
+		if err := checkCallout(&b); err != nil {
+			return err
+		}
+		if b.Callout.Set {
+			c := ""
+			if b.Callout.Value != nil {
+				c = strings.TrimSpace(*b.Callout.Value)
+			}
+			p.set("callout", c)
+		}
+		if b.CalloutUntil.Set {
+			p.set("callout_until", calloutUntil(b.CalloutUntil.Value))
 		}
 		if b.Archived.Set && b.Archived.Value != nil {
 			p.set("archived", *b.Archived.Value)

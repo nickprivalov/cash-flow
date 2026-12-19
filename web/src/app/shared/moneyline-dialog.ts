@@ -94,6 +94,18 @@ import { toastError } from './dialogs';
             <button type="button" class="swatch" [style.background]="c" [class.sel]="color === c" (click)="color = c" [attr.aria-label]="'Color ' + c"></button>
           }
         </div>
+        <div class="two">
+          <mat-form-field class="grow">
+            <mat-label>Visible note</mat-label>
+            <input matInput [(ngModel)]="callout" name="callout" maxlength="80" placeholder="0% interest until 03/2027" />
+            <mat-hint>Shown on cards and lists</mat-hint>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Ends (optional)</mat-label>
+            <input matInput type="date" [(ngModel)]="calloutUntil" name="calloutUntil" />
+            <mat-hint>Turns orange 60 days before</mat-hint>
+          </mat-form-field>
+        </div>
         <mat-form-field>
           <mat-label>Notes</mat-label>
           <textarea matInput [(ngModel)]="notes" name="notes" rows="2"></textarea>
@@ -136,6 +148,8 @@ export class MoneylineDialog implements OnInit {
   protected limit = centsToInput(this.data?.creditLimitCents);
   protected color = this.data?.color ?? PALETTE[0];
   protected notes = this.data?.notes ?? '';
+  protected callout = this.data?.callout ?? '';
+  protected calloutUntil = this.data?.calloutUntil ?? '';
 
   protected liability = () => isLiability(this.kind);
 
@@ -162,6 +176,8 @@ export class MoneylineDialog implements OnInit {
       creditLimitCents: this.kind === 'credit_card' ? parseMoney(this.limit) : null,
       color: this.color,
       notes: this.notes,
+      callout: this.callout.trim(),
+      calloutUntil: this.callout.trim() && this.calloutUntil ? this.calloutUntil : null,
     };
     if (!this.data) {
       const b = parseMoney(this.balance);

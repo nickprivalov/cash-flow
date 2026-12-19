@@ -8,10 +8,11 @@ import type { CashFlowMonth, CategoryAmount, Dashboard, NetWorthPoint, SavingsAc
 import { Session } from '../../core/session';
 import { ChartCard } from '../../shared/chart/chart';
 import type { ChartSpec } from '../../shared/chart/chart-types';
+import { CalloutChip } from '../../shared/callout-chip';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [MoneyPipe, ChartCard, RouterLink, MatIconModule, MatButtonModule],
+  imports: [MoneyPipe, ChartCard, RouterLink, MatIconModule, MatButtonModule, CalloutChip],
   template: `
     <div class="page">
       <div class="page-header"><h1>{{ session.viewLabel() }} dashboard</h1></div>
@@ -74,6 +75,7 @@ import type { ChartSpec } from '../../shared/chart/chart-types';
               <div class="grow">
                 <div class="ellipsis">{{ m.name }}</div>
                 <div class="small muted ellipsis">{{ m.ownerName ?? 'Joint' }}@if (m.institutionName) { · {{ m.institutionName }} }</div>
+                @if (m.callout) { <div class="callout-row"><app-callout-chip [text]="m.callout" [until]="m.calloutUntil" /></div> }
               </div>
               <div class="num" [class.neg]="m.class === 'liability'">{{ m.class === 'liability' ? (m.balanceCents | money: 'abs') : (m.balanceCents | money) }}</div>
             </a>

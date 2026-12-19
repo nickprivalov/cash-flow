@@ -123,3 +123,16 @@ export const PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '
 export const OTHER_COLOR = '#8a9496';
 /** Neutral (not a series hue) for the uncategorized slice; lighter than Other so the two stay apart. */
 export const UNCATEGORIZED_COLOR = '#c9cfd1';
+
+/** Days before a callout's end date when it turns to a warning. */
+export const CALLOUT_SOON_DAYS = 60;
+
+export type CalloutState = { tone: 'active' | 'soon' | 'ended'; daysLeft: number | null };
+
+/** Where a visible note stands relative to its optional end date (both YYYY-MM-DD). */
+export function calloutState(until: string | null | undefined, today: string = todayISO()): CalloutState {
+  if (!until) return { tone: 'active', daysLeft: null };
+  const days = Math.round((Date.parse(until.slice(0, 10) + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000);
+  if (days < 0) return { tone: 'ended', daysLeft: days };
+  return { tone: days <= CALLOUT_SOON_DAYS ? 'soon' : 'active', daysLeft: days };
+}

@@ -57,6 +57,21 @@ describe('DemoBackend', () => {
     expect(m.balanceCents).toBe(12345);
   });
 
+  it('stores a visible note with an optional end date', () => {
+    login('alex');
+    const card = byName('household', 'Alex Rewards Card');
+    expect(card.callout).toBe('0% APR on purchases');
+    expect(card.calloutUntil).toBe(addDays(localToday(), 45));
+    const out = call('PATCH', `/moneylines/${card.id}`, { callout: '  Promo rate until 03/2027 ', calloutUntil: '2027-03-31' });
+    expect(out.callout).toBe('Promo rate until 03/2027');
+    expect(out.calloutUntil).toBe('2027-03-31');
+    expect(() => call('PATCH', `/moneylines/${card.id}`, { calloutUntil: '03/2027' })).toThrowError(DemoError);
+    expect(() => call('PATCH', `/moneylines/${card.id}`, { callout: 'x'.repeat(81) })).toThrowError(DemoError);
+    const cleared = call('PATCH', `/moneylines/${card.id}`, { callout: '', calloutUntil: null });
+    expect(cleared.callout).toBe('');
+    expect(cleared.calloutUntil).toBeNull();
+  });
+
   it('computes balances from snapshots plus transactions', () => {
     login('alex');
     const m = call('POST', '/moneylines', { name: 'Test', kind: 'checking', openingBalanceCents: 10000, openingBalanceDate: addDays(localToday(), -10) });

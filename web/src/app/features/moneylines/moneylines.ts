@@ -12,10 +12,11 @@ import { IsoDatePipe, KIND_ICONS, KIND_LABELS, MoneyPipe } from '../../core/form
 import type { Moneyline } from '../../core/models';
 import { Session } from '../../core/session';
 import { MoneylineDialog } from '../../shared/moneyline-dialog';
+import { CalloutChip } from '../../shared/callout-chip';
 
 @Component({
   selector: 'app-moneylines',
-  imports: [MoneyPipe, IsoDatePipe, DecimalPipe, MatButtonModule, MatIconModule, MatTooltipModule, MatSlideToggleModule, FormsModule],
+  imports: [MoneyPipe, IsoDatePipe, DecimalPipe, MatButtonModule, MatIconModule, MatTooltipModule, MatSlideToggleModule, FormsModule, CalloutChip],
   template: `
     <div class="page">
       <div class="page-header">
@@ -45,6 +46,7 @@ import { MoneylineDialog } from '../../shared/moneyline-dialog';
                   @if (m.linked) { <span class="chip primary"><mat-icon>sync</mat-icon>SimpleFIN</span> }
                   @if (m.archived) { <span class="chip">Archived</span> }
                 </div>
+                @if (m.callout) { <div class="callout-row"><app-callout-chip [text]="m.callout" [until]="m.calloutUntil" /></div> }
                 <div class="small muted ellipsis">
                   {{ labels[m.kind] }} · {{ m.ownerName ?? 'Joint' }}@if (m.institutionName) { · {{ m.institutionName }} }
                   @if (m.balanceAsOf) { · balance as of {{ m.balanceAsOf | isoDate }} }

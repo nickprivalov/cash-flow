@@ -7,6 +7,7 @@ Self-hosted budgeting for a household of two. Track every balance, see where mon
 ## What it does
 
 - **Moneylines**: every account in one place: checking, savings, cards, loans, mortgage, investments, property, cash. Liabilities show as amounts owed, with payoff estimates for loans and cards.
+- **Visible notes**: pin a short note to a moneyline ("0% APR until 03/2027") with an optional end date. It shows on cards and lists, turns orange 60 days before it ends, and greys out after.
 - **Three views**: each person's own view (their moneylines plus joint ones) and a household view. Anyone can switch views.
 - **Private moneylines**: mark one of your own as private and only you see it. It's left out of the household; transfers to or from it show as "a private moneyline", nothing more.
 - **Spending**: two-level categories you can edit, splits, notes, auto-categorize rules, monthly targets with a 3-month average.

@@ -15,10 +15,11 @@ import { ConfirmDialog, PromptDialog, toast, toastError } from '../../shared/dia
 import { MoneylineDialog } from '../../shared/moneyline-dialog';
 import { TransactionDialog } from '../../shared/transaction-dialog';
 import { TxnTable } from '../../shared/txn-table';
+import { CalloutChip } from '../../shared/callout-chip';
 
 @Component({
   selector: 'app-moneyline-detail',
-  imports: [MoneyPipe, IsoDatePipe, MatButtonModule, MatIconModule, MatMenuModule, RouterLink, ChartCard, TxnTable],
+  imports: [MoneyPipe, IsoDatePipe, MatButtonModule, MatIconModule, MatMenuModule, RouterLink, ChartCard, TxnTable, CalloutChip],
   template: `
     <div class="page">
       @if (m(); as m) {
@@ -28,6 +29,7 @@ import { TxnTable } from '../../shared/txn-table';
           <h1>{{ m.name }}</h1>
           @if (m.isPrivate) { <span class="chip"><mat-icon>lock</mat-icon>Private</span> }
           @if (m.linked) { <span class="chip primary"><mat-icon>sync</mat-icon>SimpleFIN</span> }
+          @if (m.callout) { <app-callout-chip [text]="m.callout" [until]="m.calloutUntil" /> }
           <span class="spacer"></span>
           <button mat-stroked-button (click)="updateBalance(m)"><mat-icon>edit_note</mat-icon> Update balance</button>
           <button mat-flat-button (click)="addTxn(m)"><mat-icon>add</mat-icon> Transaction</button>
