@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // zone data inside the binary: works on minimal images
 
 	"github.com/nickprivalov/cash-flow/server/internal/api"
 	"github.com/nickprivalov/cash-flow/server/internal/secret"

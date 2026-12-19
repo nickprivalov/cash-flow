@@ -1,0 +1,62 @@
+# Dev:  docker compose up -d db            (just Postgres, for `go run` + `ng serve`)
+# Home: docker compose --profile prod up -d (Postgres + app + nightly backups)
+# Every port binds to 127.0.0.1: this is not meant to face the internet. See README (remote access).
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cashflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cashflow}
+      POSTGRES_DB: cashflow
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cashflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    profiles: ["prod"]
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://cashflow:${POSTGRES_PASSWORD:-cashflow}@db:5432/cashflow
+      LISTEN_ADDR: 0.0.0.0:8080
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Nightly compressed dump into ./backups, keeping the last 14.
+  backup:
+    profiles: ["prod"]
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: cashflow
+      PGPASSWORD: ${POSTGRES_PASSWORD:-cashflow}
+      PGDATABASE: cashflow
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while :; do
+          f=/backups/cashflow-$$(date +%Y%m%d-%H%M).sql.gz
+          pg_dump --no-owner | gzip > "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "backup: $$f"
+          ls -1t /backups/cashflow-*.sql.gz | tail -n +15 | xargs -r rm --
+          sleep 86400
+        done
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

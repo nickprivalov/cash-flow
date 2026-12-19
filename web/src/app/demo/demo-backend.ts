@@ -315,7 +315,7 @@ export class DemoBackend {
   private routes: { method: string; re: RegExp; keys: string[]; fn: Handler; open?: boolean }[] = [];
   private seriesCache = new Map<string, (d: string) => number>();
 
-  constructor() {
+  constructor(private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage) {
     this.load();
     this.register();
   }
@@ -323,7 +323,7 @@ export class DemoBackend {
   // --- persistence ---
   private load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = this.storage.getItem(KEY);
       const db = raw ? (JSON.parse(raw) as DemoDB) : null;
       if (db && db.version === DEMO_VERSION) {
         this.db = db;
@@ -338,13 +338,13 @@ export class DemoBackend {
   }
   private save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.db));
+      this.storage.setItem(KEY, JSON.stringify(this.db));
     } catch {
       /* storage full: keep working in memory */
     }
   }
   reset() {
-    localStorage.removeItem(KEY);
+    this.storage.removeItem(KEY);
     this.db = buildSeed();
     this.save();
   }

@@ -1,0 +1,10 @@
+**/node_modules
+web/dist
+web/.angular
+server/web/dist/*
+!server/web/dist/.gitkeep
+.git
+.env
+backups
+test-results
+e2e/screenshots

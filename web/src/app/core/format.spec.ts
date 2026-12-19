@@ -1,0 +1,34 @@
+import { categoryGroups, money, parseMoney } from './format';
+import type { Category } from './models';
+
+describe('money formatting', () => {
+  it('formats cents', () => {
+    expect(money(123456)).toBe('$1,234.56');
+    expect(money(-500, { whole: true })).toBe('-$5');
+    expect(money(2500, { sign: true })).toBe('+$25.00');
+    expect(money(1234567, { compact: true })).toBe('$12.3K');
+    expect(money(null)).toBe('—');
+  });
+
+  it('parses what people type', () => {
+    expect(parseMoney('12.34')).toBe(1234);
+    expect(parseMoney('$1,234')).toBe(123400);
+    expect(parseMoney('(5)')).toBe(-500);
+    expect(parseMoney('-0.1')).toBe(-10);
+    expect(parseMoney('0.015')).toBe(2); // rounds to the cent
+    expect(parseMoney('abc')).toBeNull();
+    expect(parseMoney('.')).toBeNull();
+    expect(parseMoney('')).toBeNull();
+  });
+});
+
+describe('categoryGroups', () => {
+  it('nests children under their parent', () => {
+    const c = (id: string, name: string, parentId: string | null, kind: 'income' | 'expense' = 'expense'): Category => ({
+      id, name, parentId, kind, color: null, icon: null, monthlyTargetCents: null, archived: false, sortOrder: 0,
+    });
+    const groups = categoryGroups([c('f', 'Food', null), c('g', 'Groceries', 'f'), c('i', 'Income', null, 'income'), c('p', 'Pay', 'i', 'income')], 'expense');
+    expect(groups.map((g) => g.parent.name)).toEqual(['Food']);
+    expect(groups[0].children.map((x) => x.name)).toEqual(['Groceries']);
+  });
+});

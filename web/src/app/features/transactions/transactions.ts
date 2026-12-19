@@ -125,7 +125,7 @@ type RangeKey = 'all' | '30' | '90' | 'month' | 'lastmonth' | 'year' | 'custom';
     </div>
   `,
   styles: `
-    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filters { display: flex; gap: 16px 8px; flex-wrap: wrap; margin-bottom: 12px; padding-top: 6px; }
     .filters mat-form-field { width: 170px; }
     .filters .search { width: 260px; }
     .filters .date { width: 150px; }

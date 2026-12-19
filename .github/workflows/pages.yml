@@ -1,0 +1,65 @@
+# Builds the in-browser demo (no server, fictional sample data) and publishes it to GitHub Pages.
+# One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Web unit tests
+        run: npm test
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build demo
+        run: npx ng build --configuration production,demo --base-href "${{ steps.pages.outputs.base_path }}/"
+
+      - name: SPA fallback for deep links
+        run: |
+          cp dist/web/browser/index.html dist/web/browser/404.html
+          touch dist/web/browser/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist/web/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

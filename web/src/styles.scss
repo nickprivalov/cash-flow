@@ -240,12 +240,18 @@ a {
   }
 }
 
-.dialog-form {
+// Doubled selector: Material's dialog-content styles load later and would reset display.
+.dialog-form,
+.mat-mdc-dialog-content.dialog-form {
   display: flex;
   flex-direction: column;
   gap: 14px; // outline labels float above the field; leave room so they don't touch the row above
   padding-top: 6px !important;
   min-width: min(480px, 80vw);
+
+  > * {
+    flex-shrink: 0; // the dialog body scrolls; rows must keep their height
+  }
 
   mat-form-field {
     width: 100%;
