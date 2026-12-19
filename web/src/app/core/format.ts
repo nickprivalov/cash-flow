@@ -136,3 +136,16 @@ export function calloutState(until: string | null | undefined, today: string = t
   if (days < 0) return { tone: 'ended', daysLeft: days };
   return { tone: days <= CALLOUT_SOON_DAYS ? 'soon' : 'active', daysLeft: days };
 }
+
+export type BalanceDisplay = { text: string; note: '' | 'owed' | 'credit'; negative: boolean };
+
+/**
+ * How a moneyline's balance reads. Assets keep their sign (an overdraft shows as negative).
+ * Liabilities show the amount owed; a positive balance (overpaid card) is a credit.
+ */
+export function balanceDisplay(m: { class: 'asset' | 'liability'; balanceCents: number }): BalanceDisplay {
+  const b = m.balanceCents;
+  if (m.class === 'asset') return { text: money(b), note: '', negative: b < 0 };
+  if (b > 0) return { text: money(b), note: 'credit', negative: false };
+  return { text: money(Math.abs(b)), note: 'owed', negative: b < 0 };
+}

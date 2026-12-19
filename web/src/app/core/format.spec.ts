@@ -1,4 +1,4 @@
-import { calloutState, categoryGroups, money, parseMoney } from './format';
+import { balanceDisplay, calloutState, categoryGroups, money, parseMoney } from './format';
 import type { Category } from './models';
 
 describe('money formatting', () => {
@@ -40,5 +40,15 @@ describe('calloutState', () => {
     expect(calloutState('2027-01-31', '2026-12-19')).toEqual({ tone: 'soon', daysLeft: 43 });
     expect(calloutState('2026-12-19', '2026-12-19')).toEqual({ tone: 'soon', daysLeft: 0 });
     expect(calloutState('2026-12-18', '2026-12-19').tone).toBe('ended');
+  });
+});
+
+describe('balanceDisplay', () => {
+  it('keeps the sign on assets and reads liabilities as owed or credit', () => {
+    expect(balanceDisplay({ class: 'asset', balanceCents: 12345 })).toEqual({ text: '$123.45', note: '', negative: false });
+    expect(balanceDisplay({ class: 'asset', balanceCents: -12730 })).toEqual({ text: '-$127.30', note: '', negative: true });
+    expect(balanceDisplay({ class: 'liability', balanceCents: -261113 })).toEqual({ text: '$2,611.13', note: 'owed', negative: true });
+    expect(balanceDisplay({ class: 'liability', balanceCents: 5000 })).toEqual({ text: '$50.00', note: 'credit', negative: false });
+    expect(balanceDisplay({ class: 'liability', balanceCents: 0 })).toEqual({ text: '$0.00', note: 'owed', negative: false });
   });
 });

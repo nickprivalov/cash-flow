@@ -57,6 +57,14 @@ describe('DemoBackend', () => {
     expect(m.balanceCents).toBe(12345);
   });
 
+  it('seeds no overdrawn assets', () => {
+    login('alex');
+    const negative = lines('all').filter((m) => m.class === 'asset' && m.balanceCents < 0).map((m) => m.name);
+    expect(negative).toEqual([]);
+    const jordan = login('jordan');
+    expect(byName(jordan.id, 'Jordan Wallet').balanceCents).toBeGreaterThan(0);
+  });
+
   it('stores a visible note with an optional end date', () => {
     login('alex');
     const card = byName('household', 'Alex Rewards Card');

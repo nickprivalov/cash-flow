@@ -6,7 +6,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
-import { IsoDatePipe, KIND_ICONS, KIND_LABELS, MoneyPipe, fmtMonthShort, parseMoney, todayISO } from '../../core/format';
+import { IsoDatePipe, KIND_ICONS, balanceDisplay, KIND_LABELS, MoneyPipe, fmtMonthShort, parseMoney, todayISO } from '../../core/format';
 import type { BalanceSnapshot, Moneyline, Payoff, Point, Transaction } from '../../core/models';
 import { Session } from '../../core/session';
 import { ChartCard } from '../../shared/chart/chart';
@@ -42,8 +42,9 @@ import { CalloutChip } from '../../shared/callout-chip';
           </mat-menu>
         </div>
         <div class="stats">
-          <div class="stat"><div class="label">{{ m.class === 'liability' ? 'Owed' : 'Balance' }}</div>
-            <div class="value" [class.neg]="m.class === 'liability'">{{ m.balanceCents | money: 'abs' }}</div>
+          @let bal = balanceOf(m);
+          <div class="stat"><div class="label">{{ bal.note === 'owed' ? 'Owed' : bal.note === 'credit' ? 'Credit' : 'Balance' }}</div>
+            <div class="value" [class.neg]="bal.negative">{{ bal.text }}</div>
             <div class="hint">{{ labels[m.kind] }} · {{ m.ownerName ?? 'Joint' }}@if (m.balanceAsOf) { · as of {{ m.balanceAsOf | isoDate }} }</div></div>
           @if (m.kind === 'credit_card' && m.creditLimitCents) {
             <div class="stat"><div class="label">Available credit</div><div class="value">{{ m.creditLimitCents + m.balanceCents | money }}</div>
@@ -97,6 +98,7 @@ import { CalloutChip } from '../../shared/callout-chip';
   `,
 })
 export class MoneylineDetailPage {
+  protected balanceOf = balanceDisplay;
   readonly id = input.required<string>();
   private api = inject(Api);
   private dialog = inject(MatDialog);

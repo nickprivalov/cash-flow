@@ -8,7 +8,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Api } from '../../core/api';
-import { IsoDatePipe, KIND_ICONS, KIND_LABELS, MoneyPipe } from '../../core/format';
+import { IsoDatePipe, KIND_ICONS, balanceDisplay, KIND_LABELS, MoneyPipe } from '../../core/format';
 import type { Moneyline } from '../../core/models';
 import { Session } from '../../core/session';
 import { MoneylineDialog } from '../../shared/moneyline-dialog';
@@ -59,8 +59,9 @@ import { CalloutChip } from '../../shared/callout-chip';
                 }
               </div>
               <div class="amount">
-                <div class="num big" [class.neg]="m.class === 'liability'">{{ m.balanceCents | money: 'abs' }}</div>
-                @if (m.class === 'liability') { <div class="small muted num">owed</div> }
+                @let bal = balanceOf(m);
+                <div class="num big" [class.neg]="bal.negative">{{ bal.text }}</div>
+                @if (bal.note) { <div class="small muted num">{{ bal.note }}</div> }
                 @if (m.availableCents !== null && m.class === 'asset') { <div class="small muted num">{{ m.availableCents | money }} available</div> }
               </div>
             </div>
@@ -89,6 +90,7 @@ import { CalloutChip } from '../../shared/callout-chip';
   `,
 })
 export class MoneylinesPage {
+  protected balanceOf = balanceDisplay;
   private api = inject(Api);
   private dialog = inject(MatDialog);
   private router = inject(Router);

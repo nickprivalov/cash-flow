@@ -50,7 +50,7 @@ export interface DemoDB {
   ignored: string[]; // "moneylineId|externalId"
 }
 
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 3;
 
 let counter = 0;
 export function newId(prefix = 'd'): string {
@@ -278,6 +278,7 @@ export function buildSeed(): DemoDB {
     onDay(between(2, 27), (d) => add(alexPrivate, d, -between(2000, 7000), 'Pixel Forge Games', 'Entertainment/Games'));
     onDay(between(2, 27), (d) => add(alexPrivate, d, -between(1500, 4500), 'Hobby Haven', 'Personal/Gifts'));
     // Jordan's wallet
+    onDay(1, (d) => transfer(checking, cash, d, 2000, 'ATM withdrawal', 'Cash from ATM'));
     onDay(between(2, 27), (d) => add(cash, d, -between(500, 2500), 'Farmers market', 'Food/Groceries', { source: 'manual', createdBy: jordan.id }));
   }
 

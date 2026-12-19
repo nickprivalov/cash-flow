@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
-import { KIND_ICONS, MoneyPipe, OTHER_COLOR, UNCATEGORIZED_COLOR, fmtMonthShort, money, monthStartISO, todayISO } from '../../core/format';
+import { KIND_ICONS, balanceDisplay, MoneyPipe, OTHER_COLOR, UNCATEGORIZED_COLOR, fmtMonthShort, money, monthStartISO, todayISO } from '../../core/format';
 import { Api } from '../../core/api';
 import type { CashFlowMonth, CategoryAmount, Dashboard, NetWorthPoint, SavingsAccount } from '../../core/models';
 import { Session } from '../../core/session';
@@ -77,7 +77,8 @@ import { CalloutChip } from '../../shared/callout-chip';
                 <div class="small muted ellipsis">{{ m.ownerName ?? 'Joint' }}@if (m.institutionName) { · {{ m.institutionName }} }</div>
                 @if (m.callout) { <div class="callout-row"><app-callout-chip [text]="m.callout" [until]="m.calloutUntil" /></div> }
               </div>
-              <div class="num" [class.neg]="m.class === 'liability'">{{ m.class === 'liability' ? (m.balanceCents | money: 'abs') : (m.balanceCents | money) }}</div>
+              @let bal = balanceOf(m);
+              <div class="num" [class.neg]="bal.negative">{{ bal.text }}@if (bal.note === 'credit') { <span class="small muted">credit</span> }</div>
             </a>
           } @empty {
             <div class="empty"><mat-icon>account_balance_wallet</mat-icon><p>No moneylines yet.</p>
@@ -100,6 +101,7 @@ import { CalloutChip } from '../../shared/callout-chip';
   `,
 })
 export class DashboardPage {
+  protected balanceOf = balanceDisplay;
   private api = inject(Api);
   private router = inject(Router);
   protected session = inject(Session);
