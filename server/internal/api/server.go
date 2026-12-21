@@ -93,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	s.routesBuckets(auth)
 	s.routesReports(auth)
 	s.routesInstitutions(auth)
+	s.routesBackup(auth)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		_ = writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such endpoint"})
 	})
@@ -118,7 +119,11 @@ func (s *Server) wrap(h handlerFunc, requireAuth bool) http.Handler {
 				return
 			}
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 20<<20)
+		limit := int64(20 << 20)
+		if r.URL.Path == "/api/admin/restore" {
+			limit = restoreLimit
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if err := h(w, r, u); err != nil {
 			s.writeErr(w, r, err)
 		}

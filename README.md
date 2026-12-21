@@ -40,7 +40,13 @@ Open <http://127.0.0.1:8080>. The first visit asks you to create your login; add
 
 Compose runs three services: Postgres 18, the app, and a **nightly backup** that writes compressed dumps to `./backups` (keeps 14).
 
-Restore a backup:
+**In-app backups:** the first member (the household **admin**) gets **Settings → Backup & restore**.
+- **Download backup** saves one JSON file with everything, including both members' private moneylines and password hashes. It isn't encrypted: store it like a password vault.
+- **Restore from file** replaces all data in one transaction (a bad file changes nothing) and signs everyone out.
+- Backups from older app versions restore fine; newer ones are refused until you update.
+- SimpleFIN links stay encrypted with `APP_SECRET`: restore on a server with the same secret, or re-link them.
+
+Restore a nightly database dump:
 
 ```sh
 docker compose stop app

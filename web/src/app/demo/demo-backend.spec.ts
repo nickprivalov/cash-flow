@@ -57,6 +57,27 @@ describe('DemoBackend', () => {
     expect(m.balanceCents).toBe(12345);
   });
 
+  it('backs up and restores for the admin only', () => {
+    login('jordan');
+    expect(() => call('GET', '/admin/backup')).toThrowError(DemoError);
+    login('alex');
+    const backup = call('GET', '/admin/backup');
+    expect(backup.format).toBe('cash-flow-backup');
+    expect(backup.tables.users.length).toBe(2);
+    const before = lines('all').length;
+    call('POST', '/moneylines', { name: 'Temp', kind: 'cash' });
+    expect(lines('all').length).toBe(before + 1);
+    const res = call('POST', '/admin/restore', JSON.parse(JSON.stringify(backup)));
+    expect(res.restored.moneylines).toBe(backup.tables.moneylines.length);
+    expect(() => call('GET', '/moneylines')).toThrowError(DemoError); // signed out
+    login('alex');
+    expect(lines('all').length).toBe(before);
+    // Survives a reload from storage.
+    expect(new DemoBackend(storage).handle({ method: 'GET', path: '/users', query: {}, body: null }).body).toHaveLength(2);
+    expect(() => call('POST', '/admin/restore', { ...backup, schema: '004_user_admin' })).toThrowError(DemoError);
+    expect(() => call('POST', '/admin/restore', { format: 'nope' })).toThrowError(DemoError);
+  });
+
   it('seeds no overdrawn assets', () => {
     login('alex');
     const negative = lines('all').filter((m) => m.class === 'asset' && m.balanceCents < 0).map((m) => m.name);

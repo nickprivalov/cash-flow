@@ -2,7 +2,7 @@
 // Every name here is fictional.
 import type { Category, ImportMapping, MoneylineKind, Rule, Split } from '../core/models';
 
-export interface DUser { id: string; username: string; displayName: string }
+export interface DUser { id: string; username: string; displayName: string; isAdmin: boolean }
 export interface DInstitution { id: string; name: string; domain: string | null; connectionId: string | null }
 export interface DMoneyline {
   id: string; name: string; kind: MoneylineKind; ownerId: string | null; isPrivate: boolean; institutionId: string | null;
@@ -50,7 +50,7 @@ export interface DemoDB {
   ignored: string[]; // "moneylineId|externalId"
 }
 
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 let counter = 0;
 export function newId(prefix = 'd'): string {
@@ -114,8 +114,8 @@ export function buildSeed(): DemoDB {
   const between = (a: number, b: number) => Math.round(a + rand() * (b - a));
   const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
 
-  const alex: DUser = { id: newId(), username: 'alex', displayName: 'Alex' };
-  const jordan: DUser = { id: newId(), username: 'jordan', displayName: 'Jordan' };
+  const alex: DUser = { id: newId(), username: 'alex', displayName: 'Alex', isAdmin: true };
+  const jordan: DUser = { id: newId(), username: 'jordan', displayName: 'Jordan', isAdmin: false };
 
   // Categories
   const categories: Category[] = [];

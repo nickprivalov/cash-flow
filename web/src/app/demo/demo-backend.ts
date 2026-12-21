@@ -4,7 +4,7 @@ import type {
   Category, ImportMapping, ImportPreview, ImportRow, MoneylineInput, Point, Rule, Split, TransactionInput,
 } from '../core/models';
 import {
-  DEMO_VERSION, type DBucket, type DMoneyline, type DTxn, type DemoDB, addDays, addMonths, buildSeed, localToday, newId,
+  DEMO_VERSION, type DBucket, type DMoneyline, type DUser, type DTxn, type DemoDB, addDays, addMonths, buildSeed, localToday, newId,
 } from './demo-data';
 
 export class DemoError extends Error {
@@ -30,6 +30,7 @@ type Handler = (p: Record<string, string>, q: Record<string, string>, b: Body) =
 type View = 'household' | 'all' | string;
 
 const KEY = 'cashflow.demo';
+const BACKUP_FORMAT = 'cash-flow-backup';
 const LIABILITY = new Set(['credit_card', 'mortgage', 'auto_loan', 'student_loan', 'personal_loan', 'other_liability']);
 const KINDS = new Set(['checking', 'savings', 'cash', 'investment', 'retirement', 'crypto', 'property', 'other_asset', ...LIABILITY]);
 const bad = (msg: string) => new DemoError(400, msg);
@@ -372,6 +373,9 @@ export class DemoBackend {
 
   // --- helpers ---
   private today = () => localToday();
+  private requireAdmin() {
+    if (!this.me()?.isAdmin) throw new DemoError(403, 'only the household admin can do this');
+  }
   private me() {
     return this.db.users.find((u) => u.id === this.db.me) ?? null;
   }
@@ -681,9 +685,29 @@ export class DemoBackend {
       if (!username || !str(b['displayName'])) throw bad('username and display name are required');
       if (str(b['password']).length < 8) throw bad('password must be at least 8 characters');
       if (db().users.some((u) => u.username === username)) throw new DemoError(409, 'already exists');
-      const u = { id: newId(), username, displayName: str(b['displayName'], 80) };
+      const u: DUser = { id: newId(), username, displayName: str(b['displayName'], 80), isAdmin: false };
       db().users.push(u);
       return u;
+    });
+    // admin: backup & restore (demo backups only; same file shape as the server's)
+    this.on('GET', '/admin/backup', () => {
+      this.requireAdmin();
+      const { version: _v, me: _me, ...tables } = db();
+      return { format: BACKUP_FORMAT, version: 1, schema: `demo-${DEMO_VERSION}`, createdAt: new Date().toISOString(), tables: structuredClone(tables) };
+    });
+    this.on('POST', '/admin/restore', (_p, _q, b) => {
+      this.requireAdmin();
+      if (b['format'] !== BACKUP_FORMAT) throw bad('this is not a Cash Flow backup file');
+      if (b['schema'] !== `demo-${DEMO_VERSION}`) throw bad('the demo can only restore backups made by this version of the demo');
+      const tables = b['tables'] as Record<string, unknown> | undefined;
+      const fresh = buildSeed();
+      const keys = Object.keys(fresh).filter((k) => k !== 'version' && k !== 'me');
+      if (!tables || keys.some((k) => !Array.isArray(tables[k]))) throw bad('backup is missing data');
+      if (!(tables['users'] as unknown[]).length) throw bad('backup has no members');
+      const restored = { version: DEMO_VERSION, me: null, ...structuredClone(Object.fromEntries(keys.map((k) => [k, tables[k]]))) } as DemoDB;
+      this.db = restored;
+      const counts = Object.fromEntries(keys.map((k) => [k, (tables[k] as unknown[]).length]));
+      return { restored: counts, schema: b['schema'] };
     });
     this.on('PATCH', '/users/me', (_p, _q, b) => {
       const u = this.me()!;

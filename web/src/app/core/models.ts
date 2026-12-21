@@ -4,6 +4,8 @@ export interface User {
   id: string;
   username: string;
   displayName: string;
+  /** Can download and restore full backups. */
+  isAdmin: boolean;
 }
 
 export type MoneylineKind =
@@ -425,4 +427,18 @@ export interface SyncResult {
   updated: number;
   flagged: number;
   errors: string[];
+}
+
+/** A full backup as GET /api/admin/backup returns it (and restore accepts). */
+export interface BackupFile {
+  format: string;
+  version: number;
+  schema: string;
+  createdAt: string;
+  tables: Record<string, unknown[]>;
+}
+
+export interface RestoreResult {
+  restored: Record<string, number>;
+  schema: string;
 }

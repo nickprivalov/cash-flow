@@ -2,9 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
-  BalanceSnapshot, Bucket, BucketDetail, BucketInput, Budget, CashFlowMonth, Category, CategoryAmount, CategoryTrend,
+  BackupFile, BalanceSnapshot, Bucket, BucketDetail, BucketInput, Budget, CashFlowMonth, Category, CategoryAmount, CategoryTrend,
   Dashboard, ImportBatch, ImportPreview, ImportProfile, ImportRequest, ImportResult, Institution, Moneyline,
-  MoneylineAmount, MoneylineInput, NetWorthPoint, Page, Payoff, Point, Review, ReviewCount, Rule, SavingsAccount,
+  MoneylineAmount, MoneylineInput, NetWorthPoint, Page, Payoff, Point, RestoreResult, Review, ReviewCount, Rule, SavingsAccount,
   SimpleFinConnection, SyncResult, Transaction, TransactionInput, TxnFilters, User,
 } from './models';
 
@@ -31,6 +31,9 @@ export class Api {
   logout = () => this.send<{ ok: true }>('POST', '/auth/logout');
   users = () => this.get<User[]>('/users');
   addUser = (b: { username: string; displayName: string; password: string }) => this.send<User>('POST', '/users', b);
+  // admin
+  backup = () => this.get<BackupFile>('/admin/backup');
+  restore = (b: BackupFile) => this.send<RestoreResult>('POST', '/admin/restore', b);
   updateMe = (b: { displayName?: string; currentPassword?: string; newPassword?: string }) => this.send<User>('PATCH', '/users/me', b);
 
   // moneylines
