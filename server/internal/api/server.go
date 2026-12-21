@@ -47,6 +47,15 @@ type User struct {
 	ID          string `json:"id"`
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
+	IsAdmin     bool   `json:"isAdmin"`
+}
+
+// requireAdmin guards household-wide operations (backups) to the admin.
+func requireAdmin(u *User) error {
+	if u == nil || !u.IsAdmin {
+		return errStatus(http.StatusForbidden, "only the household admin can do this")
+	}
+	return nil
 }
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request, u *User) error

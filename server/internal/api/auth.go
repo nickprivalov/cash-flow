@@ -31,8 +31,8 @@ func (s *Server) currentUser(r *http.Request) (*User, error) {
 		return nil, errors.New("no session")
 	}
 	var u User
-	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.username, u.display_name FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.expires_at > $2`, hashToken(c.Value), s.now()).Scan(&u.ID, &u.Username, &u.DisplayName)
+	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.username, u.display_name, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = $1 AND s.expires_at > $2`, hashToken(c.Value), s.now()).Scan(&u.ID, &u.Username, &u.DisplayName, &u.IsAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -159,8 +159,8 @@ func (s *Server) routesAuth(pub, auth func(string, handlerFunc)) {
 			if err != nil {
 				return err
 			}
-			u = &User{Username: c.Username, DisplayName: c.DisplayName}
-			return tx.QueryRow(r.Context(), `INSERT INTO users (username, display_name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
+			u = &User{Username: c.Username, DisplayName: c.DisplayName, IsAdmin: true}
+			return tx.QueryRow(r.Context(), `INSERT INTO users (username, display_name, password_hash, is_admin) VALUES ($1, $2, $3, true) RETURNING id`,
 				c.Username, c.DisplayName, string(hash)).Scan(&u.ID)
 		})
 		if err != nil {
@@ -183,8 +183,8 @@ func (s *Server) routesAuth(pub, auth func(string, handlerFunc)) {
 		}
 		var u User
 		var hash string
-		err := s.db.QueryRow(r.Context(), `SELECT id, username, display_name, password_hash FROM users WHERE username = $1`,
-			strings.ToLower(strings.TrimSpace(c.Username))).Scan(&u.ID, &u.Username, &u.DisplayName, &hash)
+		err := s.db.QueryRow(r.Context(), `SELECT id, username, display_name, is_admin, password_hash FROM users WHERE username = $1`,
+			strings.ToLower(strings.TrimSpace(c.Username))).Scan(&u.ID, &u.Username, &u.DisplayName, &u.IsAdmin, &hash)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -208,10 +208,10 @@ func (s *Server) routesAuth(pub, auth func(string, handlerFunc)) {
 	})
 
 	auth("GET /api/users", func(w http.ResponseWriter, r *http.Request, _ *User) error {
-		rows, _ := s.db.Query(r.Context(), `SELECT id, username, display_name FROM users ORDER BY created_at`)
+		rows, _ := s.db.Query(r.Context(), `SELECT id, username, display_name, is_admin FROM users ORDER BY created_at`)
 		users, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (User, error) {
 			var u User
-			err := row.Scan(&u.ID, &u.Username, &u.DisplayName)
+			err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.IsAdmin)
 			return u, err
 		})
 		if err != nil {
