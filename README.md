@@ -14,6 +14,7 @@ Self-hosted budgeting for a household of two. Track every balance, see where mon
 - **Transfers**: card payments and moves between moneylines are excluded from spending. The app suggests matching pairs.
 - **Duplicates**: near-matches from imports and syncs wait in a review queue instead of counting twice.
 - **Savings plans**: split one savings account into goals ("$100 for a toy"), with planned and recent-pace forecasts, needed monthly amount for a target date, optional automatic monthly contributions, and interest splitting. Plans may add up to more than the balance; that's flagged, not blocked.
+- **Private plans**: keep a plan to yourself (a gift for the other member). Others see only "Private plans: $X" on that account, so the money still counts as set aside.
 - **Reports**: net worth, money in vs out, spending by category (click to drill in) and by moneyline, category trends. Each chart can be drawn with ECharts or Chart.js and shown as a table.
 - **Import**: CSV (column mapping saved per bank) and OFX/QFX. Re-importing the same file is recognized. Imports can be undone.
 - **SimpleFIN**: link banks through [SimpleFIN Bridge](https://beta-bridge.simplefin.org) (read-only). Syncs daily, or on demand.

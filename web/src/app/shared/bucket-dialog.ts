@@ -12,6 +12,7 @@ import { Api } from '../core/api';
 import { PALETTE, centsToInput, parseMoney } from '../core/format';
 import type { Bucket, BucketInput, Moneyline } from '../core/models';
 import { toastError } from './dialogs';
+import { Session } from '../core/session';
 
 export interface BucketDialogData {
   bucket?: Bucket;
@@ -65,6 +66,12 @@ export interface BucketDialogData {
             <input matInput type="number" min="1" max="28" [(ngModel)]="day" name="day" aria-label="Contribution day" />
           </mat-form-field>
         </div>
+        @if (canSetPrivate) {
+          <mat-slide-toggle [(ngModel)]="isPrivate" name="isPrivate">Private: only I can see this plan</mat-slide-toggle>
+          @if (isPrivate) {
+            <div class="small muted">Others see its money counted as "private plans", with no name or details. Good for gifts.</div>
+          }
+        }
         <div class="colors">
           <span class="muted small">Color</span>
           @for (c of palette; track c) {
@@ -94,6 +101,7 @@ export class BucketDialog implements OnInit {
   private ref = inject(MatDialogRef<BucketDialog>);
   private api = inject(Api);
   private snack = inject(MatSnackBar);
+  private session = inject(Session);
   protected palette = PALETTE;
   protected moneylines = signal<Moneyline[]>([]);
   protected saving = signal(false);
@@ -109,6 +117,9 @@ export class BucketDialog implements OnInit {
   protected day = this.bucket?.contributionDay ?? 1;
   protected color = this.bucket?.color ?? PALETTE[0];
   protected notes = this.bucket?.notes ?? '';
+  protected isPrivate = this.bucket?.isPrivate ?? false;
+  /** New plans, or ones you made. */
+  protected canSetPrivate = !this.bucket || this.bucket.createdBy === this.session.user()?.id;
 
   async ngOnInit() {
     const all = await this.api.moneylines('all');
@@ -130,6 +141,7 @@ export class BucketDialog implements OnInit {
       color: this.color,
       notes: this.notes,
     };
+    if (this.canSetPrivate) body.isPrivate = this.isPrivate;
     if (!this.bucket) body.startingCents = parseMoney(this.starting) ?? 0;
     this.saving.set(true);
     try {

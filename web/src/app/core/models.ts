@@ -201,6 +201,10 @@ export interface Bucket {
   notes: string;
   archived: boolean;
   sortOrder: number;
+  /** Visible only to its maker; others see just a "private plans" total. */
+  isPrivate: boolean;
+  /** User id of the maker (the only one who can change privacy). */
+  createdBy: string | null;
   createdAt: string;
   balanceCents: number;
   historicalMonthlyCents: number;
@@ -219,6 +223,7 @@ export interface BucketInput {
   icon?: string | null;
   notes?: string;
   archived?: boolean;
+  isPrivate?: boolean;
   startingCents?: number;
 }
 
@@ -244,6 +249,9 @@ export interface SavingsAccount {
   unallocatedCents: number;
   overAllocated: boolean;
   buckets: Bucket[];
+  /** Plans hidden from this view (other members' private ones): count and money only. */
+  privateCount: number;
+  privateCents: number;
 }
 
 export interface CategoryAmount {

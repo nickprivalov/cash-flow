@@ -26,6 +26,7 @@ const HORIZON = 60; // months of projection shown
           <a mat-icon-button routerLink="/savings" aria-label="Back"><mat-icon>arrow_back</mat-icon></a>
           <span class="dot big" [style.background]="d.bucket.color"></span>
           <h1>{{ d.bucket.name }}</h1>
+          @if (d.bucket.isPrivate) { <span class="chip"><mat-icon>lock</mat-icon>Private</span> }
           <span class="spacer"></span>
           <button mat-stroked-button (click)="act('withdrawal')"><mat-icon>remove</mat-icon> Withdraw</button>
           <button mat-flat-button (click)="act('contribution')"><mat-icon>add</mat-icon> Add money</button>

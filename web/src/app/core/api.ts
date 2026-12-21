@@ -97,7 +97,7 @@ export class Api {
   moveBetweenBuckets = (b: { fromId: string; toId: string; amountCents: number; note?: string }) =>
     this.send<{ ok: true }>('POST', '/buckets/transfer', b);
   distributeInterest = (moneylineId: string, amountCents: number) =>
-    this.send<{ amounts: number[] }>('POST', `/moneylines/${moneylineId}/distribute-interest`, { amountCents });
+    this.send<{ distributedCents: number }>('POST', `/moneylines/${moneylineId}/distribute-interest`, { amountCents });
 
   // reports
   dashboard = (view: string) => this.get<Dashboard>('/dashboard', { view });

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"time"
@@ -25,6 +26,8 @@ type Bucket struct {
 	Notes                    string    `json:"notes"`
 	Archived                 bool      `json:"archived"`
 	SortOrder                int       `json:"sortOrder"`
+	IsPrivate                bool      `json:"isPrivate"`
+	CreatedBy                *string   `json:"createdBy"` // user id; only they can change privacy
 	CreatedAt                time.Time `json:"createdAt"`
 	BalanceCents             int64     `json:"balanceCents"`
 	HistoricalMonthlyCents   int64     `json:"historicalMonthlyCents"`
@@ -41,7 +44,7 @@ type Forecast struct {
 }
 
 const bucketSelect = `SELECT b.id, b.moneyline_id, b.name, b.target_cents, b.target_date::text, b.monthly_contribution_cents,
-	b.auto_contribute, b.contribution_day::int, b.color, b.icon, b.notes, b.archived, b.sort_order, b.created_at,
+	b.auto_contribute, b.contribution_day::int, b.color, b.icon, b.notes, b.archived, b.sort_order, b.is_private, b.created_by::text, b.created_at,
 	COALESCE((SELECT sum(e.amount_cents) FROM bucket_entries e WHERE e.bucket_id = b.id), 0)::bigint,
 	COALESCE((SELECT sum(e.amount_cents) FROM bucket_entries e WHERE e.bucket_id = b.id AND e.kind <> 'interest'
 	          AND e.occurred_on > current_date - interval '6 months'), 0)::bigint,
@@ -53,7 +56,7 @@ func (s *Server) scanBucket(row pgx.CollectableRow) (Bucket, error) {
 	var recent int64
 	var apy float64
 	err := row.Scan(&b.ID, &b.MoneylineID, &b.Name, &b.TargetCents, &b.TargetDate, &b.MonthlyContributionCents,
-		&b.AutoContribute, &b.ContributionDay, &b.Color, &b.Icon, &b.Notes, &b.Archived, &b.SortOrder, &b.CreatedAt,
+		&b.AutoContribute, &b.ContributionDay, &b.Color, &b.Icon, &b.Notes, &b.Archived, &b.SortOrder, &b.IsPrivate, &b.CreatedBy, &b.CreatedAt,
 		&b.BalanceCents, &recent, &apy)
 	if err != nil {
 		return b, err
@@ -86,9 +89,14 @@ func (s *Server) forecast(b Bucket, apy float64) *Forecast {
 	return f
 }
 
+// bucketVisibleSQL hides other members' private plans (bucket alias `b`).
+func bucketVisibleSQL(b string, u *User, a *args) string {
+	return fmt.Sprintf("(NOT %[1]s.is_private OR %[1]s.created_by = %[2]s)", b, a.add(u.ID))
+}
+
 func (s *Server) getBucket(ctx context.Context, u *User, id string) (*Bucket, error) {
 	a := args{id}
-	rows, _ := s.db.Query(ctx, bucketSelect+" WHERE b.id = $1 AND "+visibleSQL("m", u, &a), a...)
+	rows, _ := s.db.Query(ctx, bucketSelect+" WHERE b.id = $1 AND "+visibleSQL("m", u, &a)+" AND "+bucketVisibleSQL("b", u, &a), a...)
 	b, err := pgx.CollectExactlyOneRow(rows, s.scanBucket)
 	if err != nil {
 		return nil, err
@@ -109,6 +117,7 @@ type bucketBody struct {
 	Notes                    optional[string] `json:"notes"`
 	Archived                 optional[bool]   `json:"archived"`
 	SortOrder                optional[int]    `json:"sortOrder"`
+	IsPrivate                optional[bool]   `json:"isPrivate"`
 	StartingCents            int64            `json:"startingCents"`
 }
 
@@ -136,8 +145,14 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 		if err != nil {
 			return err
 		}
+		// Shown plans: your own private ones only outside the household view (like private moneylines).
 		a := args{}
-		rows, _ := s.db.Query(r.Context(), bucketSelect+" WHERE NOT b.archived AND "+scopeSQL("m", u, v, &a)+" ORDER BY b.sort_order, b.created_at", a...)
+		shown := "NOT b.is_private"
+		if !v.household {
+			shown = bucketVisibleSQL("b", u, &a)
+		}
+		rows, _ := s.db.Query(r.Context(), bucketSelect+" WHERE NOT b.archived AND "+scopeSQL("m", u, v, &a)+" AND "+shown+
+			" ORDER BY b.sort_order, b.created_at", a...)
 		buckets, err := pgx.CollectRows(rows, s.scanBucket)
 		if err != nil {
 			return err
@@ -146,28 +161,59 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 		for _, b := range buckets {
 			byLine[b.MoneylineID] = append(byLine[b.MoneylineID], b)
 		}
+		// Hidden private plans still hold money: count it as allocated, without names.
+		type hidden struct {
+			count int
+			cents int64
+		}
+		hiddenBy := map[string]hidden{}
+		ha := args{}
+		hiddenCond := "b.is_private"
+		scope := scopeSQL("m", u, v, &ha)
+		if !v.household {
+			hiddenCond = fmt.Sprintf("(b.is_private AND b.created_by IS DISTINCT FROM %s)", ha.add(u.ID))
+		}
+		hrows, _ := s.db.Query(r.Context(), `SELECT b.moneyline_id, count(*)::int,
+			COALESCE(sum((SELECT COALESCE(sum(e.amount_cents), 0) FROM bucket_entries e WHERE e.bucket_id = b.id)), 0)::bigint
+			FROM buckets b JOIN moneylines m ON m.id = b.moneyline_id
+			WHERE NOT b.archived AND `+scope+` AND `+hiddenCond+` GROUP BY b.moneyline_id`, ha...)
+		var hid string
+		var hn int
+		var hc int64
+		_, err = pgx.ForEachRow(hrows, []any{&hid, &hn, &hc}, func() error {
+			hiddenBy[hid] = hidden{count: hn, cents: hc}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+
 		type account struct {
 			Moneyline        Moneyline `json:"moneyline"`
 			AllocatedCents   int64     `json:"allocatedCents"`
 			UnallocatedCents int64     `json:"unallocatedCents"`
 			OverAllocated    bool      `json:"overAllocated"`
 			Buckets          []Bucket  `json:"buckets"`
+			// Other members' private plans (or all private ones in the household view): totals only.
+			PrivateCount int   `json:"privateCount"`
+			PrivateCents int64 `json:"privateCents"`
 		}
 		out := []account{}
 		for _, m := range lines {
 			bs := byLine[m.ID]
-			if m.Kind != "savings" && len(bs) == 0 {
+			h := hiddenBy[m.ID]
+			if m.Kind != "savings" && len(bs) == 0 && h.count == 0 {
 				continue
 			}
 			if bs == nil {
 				bs = []Bucket{}
 			}
-			var alloc int64
+			alloc := h.cents
 			for _, b := range bs {
 				alloc += b.BalanceCents
 			}
 			out = append(out, account{Moneyline: m, AllocatedCents: alloc, UnallocatedCents: m.BalanceCents - alloc,
-				OverAllocated: alloc > m.BalanceCents, Buckets: bs})
+				OverAllocated: alloc > m.BalanceCents, Buckets: bs, PrivateCount: h.count, PrivateCents: h.cents})
 		}
 		return ok(w, out)
 	})
@@ -200,10 +246,10 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 		var id string
 		err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 			err := tx.QueryRow(r.Context(), `INSERT INTO buckets (moneyline_id, name, target_cents, target_date, monthly_contribution_cents,
-				auto_contribute, contribution_day, last_auto_on, color, icon, notes, created_by)
-				VALUES ($1, $2, $3, $4, $5, COALESCE($6, false), $7, $12, $8, $9, COALESCE($10, ''), $11) RETURNING id`,
+				auto_contribute, contribution_day, last_auto_on, color, icon, notes, created_by, is_private)
+				VALUES ($1, $2, $3, $4, $5, COALESCE($6, false), $7, $12, $8, $9, COALESCE($10, ''), $11, COALESCE($13, false)) RETURNING id`,
 				*b.MoneylineID.Value, trimmed(*b.Name.Value, 120), b.TargetCents.Value, b.TargetDate.Value, monthly,
-				b.AutoContribute.Value, day, b.Color.Value, b.Icon.Value, b.Notes.Value, u.ID, s.todayISO()).Scan(&id)
+				b.AutoContribute.Value, day, b.Color.Value, b.Icon.Value, b.Notes.Value, u.ID, s.todayISO(), b.IsPrivate.Value).Scan(&id)
 			if err != nil {
 				return err
 			}
@@ -263,7 +309,8 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 		if err != nil {
 			return err
 		}
-		if _, err := s.requireBucket(r.Context(), u, id); err != nil {
+		cur, err := s.getBucket(r.Context(), u, id)
+		if err != nil {
 			return err
 		}
 		var b bucketBody
@@ -274,6 +321,12 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 			return err
 		}
 		var p patch
+		if b.IsPrivate.Set && b.IsPrivate.Value != nil && *b.IsPrivate.Value != cur.IsPrivate {
+			if cur.CreatedBy == nil || *cur.CreatedBy != u.ID {
+				return errStatus(http.StatusForbidden, "only the person who made a plan can change its privacy")
+			}
+			p.set("is_private", *b.IsPrivate.Value)
+		}
 		if b.MoneylineID.Set {
 			if b.MoneylineID.Value == nil || !isUUID(*b.MoneylineID.Value) {
 				return badRequest("bad moneylineId")
@@ -512,7 +565,8 @@ func (s *Server) routesBuckets(auth func(string, handlerFunc)) {
 		if err != nil {
 			return err
 		}
-		return ok(w, map[string]any{"amounts": amounts})
+		// Totals only: per-plan shares would reveal other members' private plans.
+		return ok(w, map[string]any{"distributedCents": b.AmountCents})
 	})
 }
 

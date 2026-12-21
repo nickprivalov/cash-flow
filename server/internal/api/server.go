@@ -302,7 +302,7 @@ func (s *Server) requireBucket(ctx context.Context, u *User, id string) (string,
 	a := args{id}
 	var mid string
 	err := s.db.QueryRow(ctx, `SELECT b.moneyline_id FROM buckets b JOIN moneylines m ON m.id = b.moneyline_id
-		WHERE b.id = $1 AND `+visibleSQL("m", u, &a), a...).Scan(&mid)
+		WHERE b.id = $1 AND `+visibleSQL("m", u, &a)+` AND `+bucketVisibleSQL("b", u, &a), a...).Scan(&mid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", errNotFound
 	}

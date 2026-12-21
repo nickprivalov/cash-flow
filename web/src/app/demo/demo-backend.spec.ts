@@ -78,6 +78,30 @@ describe('DemoBackend', () => {
     expect(() => call('POST', '/admin/restore', { format: 'nope' })).toThrowError(DemoError);
   });
 
+  it('keeps private savings plans to their maker', () => {
+    const acct = (view: string) => (call('GET', '/savings', undefined, { view }) as any[]).find((a) => a.moneyline.name === 'Joint Savings');
+    const jordan = login('jordan');
+    const mine = acct(jordan.id).buckets.find((b: any) => b.name === 'Anniversary gift for Alex');
+    expect(mine.isPrivate).toBe(true);
+    expect(acct('household').buckets.some((b: any) => b.isPrivate)).toBe(false); // hidden in household, even from Jordan
+    expect(acct('household').privateCount).toBe(1);
+
+    const alex = login('alex');
+    const a = acct(alex.id);
+    expect(a.buckets.map((b: any) => b.name)).not.toContain('Anniversary gift for Alex');
+    expect(a.privateCount).toBe(1);
+    expect(a.privateCents).toBe(mine.balanceCents);
+    expect(a.allocatedCents).toBe(a.buckets.reduce((s: number, b: any) => s + b.balanceCents, 0) + mine.balanceCents);
+    expect(() => call('GET', `/buckets/${mine.id}`)).toThrowError(DemoError);
+    expect(() => call('PATCH', `/buckets/${mine.id}`, { name: 'peek' })).toThrowError(DemoError);
+    // Only the maker can flip privacy.
+    const shared = a.buckets[0];
+    login('jordan');
+    expect(() => call('PATCH', `/buckets/${shared.id}`, { isPrivate: true })).toThrowError(DemoError);
+    // Interest response gives no per-plan shares.
+    expect(call('POST', `/moneylines/${a.moneyline.id}/distribute-interest`, { amountCents: 100 })).toEqual({ distributedCents: 100 });
+  });
+
   it('seeds no overdrawn assets', () => {
     login('alex');
     const negative = lines('all').filter((m) => m.class === 'asset' && m.balanceCents < 0).map((m) => m.name);
@@ -186,8 +210,9 @@ describe('DemoBackend', () => {
   it('splits interest across plans by balance', () => {
     login('alex');
     const joint = (call('GET', '/savings', undefined, { view: 'household' }) as any[]).find((a) => a.moneyline.name === 'Joint Savings');
-    const res = call('POST', `/moneylines/${joint.moneyline.id}/distribute-interest`, { amountCents: 1001 });
-    expect(res.amounts.reduce((s: number, a: number) => s + a, 0)).toBe(1001);
+    call('POST', `/moneylines/${joint.moneyline.id}/distribute-interest`, { amountCents: 1001 });
+    const after = (call('GET', '/savings', undefined, { view: 'household' }) as any[]).find((a) => a.moneyline.name === 'Joint Savings');
+    expect(after.allocatedCents - joint.allocatedCents).toBe(1001); // includes the share of Jordan's private plan
   });
 
   it('rejects splits that do not add up', () => {

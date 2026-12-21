@@ -49,6 +49,7 @@ import { bucketMoneyAction } from './bucket-actions';
             @for (b of acct.buckets; track b.id) {
               <div [style.flex]="Math.max(0, b.balanceCents)" [style.background]="b.color ?? '#338ced'" [title]="b.name"></div>
             }
+            @if (acct.privateCents > 0) { <div class="private" [style.flex]="acct.privateCents" title="Private plans"></div> }
             @if (acct.unallocatedCents > 0) { <div class="free" [style.flex]="acct.unallocatedCents" title="Unallocated"></div> }
           </div>
           <div class="buckets">
@@ -57,6 +58,7 @@ import { bucketMoneyAction } from './bucket-actions';
                 <a class="row link" [routerLink]="['/savings', b.id]">
                   <span class="dot" [style.background]="b.color"></span>
                   <span class="grow name ellipsis">{{ b.name }}</span>
+                  @if (b.isPrivate) { <mat-icon class="tiny" matTooltip="Private: only you can see this plan">lock</mat-icon> }
                   @if (b.autoContribute) { <mat-icon class="tiny" matTooltip="Monthly contribution is added automatically">autorenew</mat-icon> }
                 </a>
                 <div class="row amounts">
@@ -92,7 +94,17 @@ import { bucketMoneyAction } from './bucket-actions';
                 </div>
               </div>
             } @empty {
+              @if (!acct.privateCount) {
               <div class="muted small">No plans on this account yet. <button mat-button (click)="newBucket(acct.moneyline.id)">Create one</button></div>
+              }
+            }
+            @if (acct.privateCount) {
+              <div class="bucket private-plans">
+                <div class="row"><mat-icon class="tiny">lock</mat-icon><span class="grow name">Private plans</span></div>
+                <div class="row amounts"><span class="num big">{{ acct.privateCents | money }}</span>
+                  <span class="muted">in {{ acct.privateCount }} plan{{ acct.privateCount === 1 ? '' : 's' }}</span></div>
+                <div class="small muted">Set aside by {{ session.view() === 'household' ? 'household members' : 'another member' }}. Counted as allocated so it isn't spent twice; details are private.</div>
+              </div>
             }
           </div>
         </div>
@@ -110,6 +122,8 @@ import { bucketMoneyAction } from './bucket-actions';
     .stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--mat-sys-surface-container-highest); margin-bottom: 16px; }
     .stack > div { min-width: 2px; }
     .stack .free { background: var(--mat-sys-surface-container-highest); }
+    .stack .private { background: repeating-linear-gradient(45deg, #8a9496 0 4px, #5f686a 4px 8px); }
+    .private-plans { border: 1px dashed var(--mat-sys-outline-variant); background: transparent; }
     .buckets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
     .bucket { background: var(--mat-sys-surface-container-high); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     .link { color: inherit; text-decoration: none; }

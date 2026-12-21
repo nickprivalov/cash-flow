@@ -81,6 +81,8 @@ Self-hosted household budgeting: balances ("**moneylines**"), spending, monthly 
 - **Money is integer cents** (`bigint` / `number`). Never floats for amounts. USD only.
 - **Signs:** balances use net-worth sign (liabilities negative). Transactions use the moneyline's view (money out negative).
 - **Privacy:** a moneyline can be private only to its owner. Private lines never appear in the household view or to the other member. A transfer to/from one shows as "a private moneyline", no details.
+- **Private plans (buckets):** visible only to their maker (`created_by`), hidden in the household view even from them. Others get totals only (`privateCount`/`privateCents`), still counted as allocated. Never return per-plan data that could reveal one (e.g. interest shares).
+- **Admin:** the first member. Only the admin can download/restore full backups (they contain everyone's private data).
 - **Views:** `household` = shared lines; `<userId>` = that person's own + joint; `all` = everything the caller may see.
 - **Transfers / pending / possible duplicates** never count as spending or income.
 

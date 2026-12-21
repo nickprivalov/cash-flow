@@ -52,7 +52,7 @@ import { CalloutChip } from '../../shared/callout-chip';
             <div class="row"><div class="title grow">Savings plans</div><a mat-button routerLink="/savings">All</a></div>
             @for (b of topBuckets(); track b.id) {
               <a class="bucket" [routerLink]="['/savings', b.id]">
-                <div class="row"><span class="dot" [style.background]="b.color"></span><span class="grow ellipsis">{{ b.name }}</span>
+                <div class="row"><span class="dot" [style.background]="b.color"></span><span class="grow ellipsis">{{ b.name }}</span>@if (b.isPrivate) { <mat-icon class="lock" aria-label="Private">lock</mat-icon> }
                   <span class="num small">{{ b.balanceCents | money: 'whole' }}@if (b.targetCents) { / {{ b.targetCents | money: 'whole' }} }</span></div>
                 @if (b.targetCents) {
                   <div class="progress"><div [style.width.%]="pct(b.balanceCents, b.targetCents)" [style.background]="b.color"></div></div>
@@ -89,6 +89,7 @@ import { CalloutChip } from '../../shared/callout-chip';
     </div>
   `,
   styles: `
+    .lock { font-size: 14px; width: 14px; height: 14px; color: var(--mat-sys-on-surface-variant); }
     .alerts { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .alert { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; text-decoration: none;
       background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }

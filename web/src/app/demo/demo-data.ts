@@ -20,6 +20,8 @@ export interface DBucket {
   id: string; moneylineId: string; name: string; targetCents: number | null; targetDate: string | null;
   monthlyContributionCents: number; autoContribute: boolean; contributionDay: number; lastAutoOn: string | null;
   color: string | null; icon: string | null; notes: string; archived: boolean; sortOrder: number; createdAt: string;
+  /** User id of the maker; private plans are visible only to them. */
+  createdBy: string | null; isPrivate: boolean;
 }
 export interface DEntry { id: string; bucketId: string; occurredOn: string; amountCents: number; kind: 'contribution' | 'withdrawal' | 'interest' | 'auto' | 'transfer'; note: string; createdBy: string | null; createdAt: string }
 export interface DBatch { id: string; moneylineId: string; filename: string; format: string; rowCount: number; createdBy: string | null; createdAt: string }
@@ -50,7 +52,7 @@ export interface DemoDB {
   ignored: string[]; // "moneylineId|externalId"
 }
 
-export const DEMO_VERSION = 4;
+export const DEMO_VERSION = 5;
 
 let counter = 0;
 export function newId(prefix = 'd'): string {
@@ -323,15 +325,17 @@ export function buildSeed(): DemoDB {
     const created = addMonths(today, -monthsAgo);
     const b: DBucket = {
       id: newId(), targetCents: null, targetDate: null, monthlyContributionCents: 0, autoContribute: false, contributionDay: 2,
-      lastAutoOn: today, color: null, icon: null, notes: '', archived: false, sortOrder: buckets.length, createdAt: created + 'T12:00:00Z', ...p,
+      lastAutoOn: today, color: null, icon: null, notes: '', archived: false, sortOrder: buckets.length, createdAt: created + 'T12:00:00Z',
+      createdBy: alex.id, isPrivate: false, ...p,
     };
     buckets.push(b);
-    if (startCents) entries.push({ id: newId(), bucketId: b.id, occurredOn: created, amountCents: startCents, kind: 'contribution', note: 'Starting amount', createdBy: 'Alex', createdAt: b.createdAt });
+    const maker = b.createdBy === jordan.id ? 'Jordan' : 'Alex';
+    if (startCents) entries.push({ id: newId(), bucketId: b.id, occurredOn: created, amountCents: startCents, kind: 'contribution', note: 'Starting amount', createdBy: maker, createdAt: b.createdAt });
     for (let m = 1; m <= monthsAgo; m++) {
       const d = addMonths(created.slice(0, 8) + String(b.contributionDay).padStart(2, '0'), m);
       if (d > today || !b.monthlyContributionCents) continue;
       entries.push({ id: newId(), bucketId: b.id, occurredOn: d, amountCents: b.monthlyContributionCents, kind: b.autoContribute ? 'auto' : 'contribution',
-        note: b.autoContribute ? 'Monthly contribution' : '', createdBy: b.autoContribute ? null : pick(['Alex', 'Jordan']), createdAt: d + 'T12:00:00Z' });
+        note: b.autoContribute ? 'Monthly contribution' : '', createdBy: b.autoContribute ? null : b.isPrivate ? maker : pick(['Alex', 'Jordan']), createdAt: d + 'T12:00:00Z' });
     }
     return b;
   };
@@ -341,9 +345,12 @@ export function buildSeed(): DemoDB {
   const gifts = bucket({ name: 'Holiday gifts', moneylineId: savings.id, targetCents: 80000, targetDate: addMonths(today.slice(0, 7) + '-01', 11), monthlyContributionCents: 5000, color: '#d28e05', icon: 'redeem' }, 0, 10);
   entries.push({ id: newId(), bucketId: gifts.id, occurredOn: addMonths(today, -2), amountCents: -30000, kind: 'withdrawal', note: 'Early birthday gifts', createdBy: 'Jordan', createdAt: addMonths(today, -2) + 'T12:00:00Z' });
   entries.push({ id: newId(), bucketId: vacation.id, occurredOn: addMonths(today, -1), amountCents: 1830, kind: 'interest', note: 'Share of interest', createdBy: 'Alex', createdAt: addMonths(today, -1) + 'T12:00:00Z' });
+  // Jordan's secret plan in the joint account: Alex sees only "private plans".
+  bucket({ name: 'Anniversary gift for Alex', moneylineId: savings.id, targetCents: 40000, targetDate: addMonths(today.slice(0, 7) + '-01', 4), monthlyContributionCents: 5000,
+    color: '#9887ef', icon: 'redeem', createdBy: jordan.id, isPrivate: true }, 10000, 3);
   // Jordan's plans add up to more than the account holds: flagged, not blocked.
-  bucket({ name: 'Road bike', moneylineId: jordanSavings.id, targetCents: 140000, monthlyContributionCents: 10000, color: '#0aac23', icon: 'pedal_bike' }, 30000, 9);
-  bucket({ name: 'Concert tickets', moneylineId: jordanSavings.id, targetCents: 90000, targetDate: addMonths(today.slice(0, 7) + '-01', 3), monthlyContributionCents: 10000, color: '#e24d8b', icon: 'music_note' }, 30000, 5);
+  bucket({ name: 'Road bike', moneylineId: jordanSavings.id, createdBy: jordan.id, targetCents: 140000, monthlyContributionCents: 10000, color: '#0aac23', icon: 'pedal_bike' }, 30000, 9);
+  bucket({ name: 'Concert tickets', moneylineId: jordanSavings.id, createdBy: jordan.id, targetCents: 90000, targetDate: addMonths(today.slice(0, 7) + '-01', 3), monthlyContributionCents: 10000, color: '#e24d8b', icon: 'music_note' }, 30000, 5);
 
   // SimpleFIN accounts as the bridge reports them
   const bal = (m: DMoneyline) => {

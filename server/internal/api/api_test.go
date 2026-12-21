@@ -375,12 +375,17 @@ func TestHouseholdFlow(t *testing.T) {
 		t.Fatalf("after withdrawal = %d", b.BalanceCents)
 	}
 	nick.do("POST", "/api/buckets/transfer", map[string]any{"fromId": b2.ID, "toId": b.ID, "amountCents": 500}, 200, nil)
-	var interest struct {
-		Amounts []int64 `json:"amounts"`
+	bucketBal := func(id string) int64 {
+		var d struct {
+			Bucket Bucket `json:"bucket"`
+		}
+		nick.do("GET", "/api/buckets/"+id, nil, 200, &d)
+		return d.Bucket.BalanceCents
 	}
-	nick.do("POST", "/api/moneylines/"+savings.ID+"/distribute-interest", map[string]any{"amountCents": 101}, 200, &interest)
-	if interest.Amounts[0]+interest.Amounts[1] != 101 {
-		t.Fatalf("interest split = %v", interest.Amounts)
+	before := bucketBal(b.ID) + bucketBal(b2.ID)
+	nick.do("POST", "/api/moneylines/"+savings.ID+"/distribute-interest", map[string]any{"amountCents": 101}, 200, nil)
+	if got := bucketBal(b.ID) + bucketBal(b2.ID) - before; got != 101 {
+		t.Fatalf("interest split added %d, want 101", got)
 	}
 	var savingsView []struct {
 		Moneyline        Moneyline `json:"moneyline"`

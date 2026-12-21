@@ -410,9 +410,13 @@ export class DemoBackend {
     this.requireMl(t.moneylineId);
     return t;
   }
+  /** Other members' private plans don't exist, as far as you can tell. */
+  private bucketVisible(b: DBucket) {
+    return !b.isPrivate || b.createdBy === this.meId();
+  }
   private requireBucket(id: string) {
     const b = this.db.buckets.find((x) => x.id === id);
-    if (!b) throw notFound();
+    if (!b || !this.bucketVisible(b)) throw notFound();
     this.requireMl(b.moneylineId);
     return b;
   }
@@ -1155,10 +1159,18 @@ export class DemoBackend {
       const v = this.parseView(q);
       return this.listMoneylines(v)
         .map((m) => {
-          const buckets = db().buckets.filter((b) => b.moneylineId === m.id && !b.archived).sort((a, b) => a.sortOrder - b.sortOrder).map((b) => this.bucketOut(b));
-          if (m.kind !== 'savings' && !buckets.length) return null;
-          const alloc = buckets.reduce((s, b) => s + b.balanceCents, 0);
-          return { moneyline: m, allocatedCents: alloc, unallocatedCents: m.balanceCents - alloc, overAllocated: alloc > m.balanceCents, buckets };
+          // Like the server: your own private plans show outside the household view; the rest are totals only.
+          const shown = (b: DBucket) => (v === 'household' ? !b.isPrivate : this.bucketVisible(b));
+          const all = db().buckets.filter((b) => b.moneylineId === m.id && !b.archived).sort((a, b) => a.sortOrder - b.sortOrder);
+          const buckets = all.filter(shown).map((b) => this.bucketOut(b));
+          const hidden = all.filter((b) => !shown(b));
+          if (m.kind !== 'savings' && !buckets.length && !hidden.length) return null;
+          const privateCents = hidden.reduce((s, b) => s + this.bucketBalance(b.id), 0);
+          const alloc = buckets.reduce((s, b) => s + b.balanceCents, 0) + privateCents;
+          return {
+            moneyline: m, allocatedCents: alloc, unallocatedCents: m.balanceCents - alloc, overAllocated: alloc > m.balanceCents, buckets,
+            privateCount: hidden.length, privateCents,
+          };
         })
         .filter((x) => x !== null);
     });
@@ -1178,6 +1190,10 @@ export class DemoBackend {
       }
       if (has(b, 'notes')) target.notes = str(b['notes'], 2000);
       if (has(b, 'archived')) target.archived = !!b['archived'];
+      if (has(b, 'isPrivate') && !!b['isPrivate'] !== !!target.isPrivate) {
+        if (target.createdBy !== this.meId()) throw new DemoError(403, 'only the person who made a plan can change its privacy');
+        target.isPrivate = !!b['isPrivate'];
+      }
     };
     this.on('POST', '/buckets', (_p, _q, b) => {
       const m = this.requireMl(b['moneylineId']);
@@ -1186,6 +1202,7 @@ export class DemoBackend {
         id: newId(), moneylineId: m.id, name: '', targetCents: null, targetDate: null, monthlyContributionCents: 0, autoContribute: false,
         contributionDay: 1, lastAutoOn: this.today(), color: null, icon: null, notes: '', archived: false,
         sortOrder: db().buckets.filter((x) => x.moneylineId === m.id).length, createdAt: new Date().toISOString(),
+        createdBy: this.meId(), isPrivate: false,
       };
       bucketFields(b, bucket);
       db().buckets.push(bucket);
@@ -1257,7 +1274,7 @@ export class DemoBackend {
       buckets.forEach((x, i) => {
         if (amounts[i]) db().entries.push({ id: newId(), bucketId: x.id, occurredOn: this.today(), amountCents: amounts[i], kind: 'interest', note: 'Share of interest', createdBy: this.me()!.displayName, createdAt: new Date().toISOString() });
       });
-      return { amounts };
+      return { distributedCents: total }; // per-plan shares would reveal private plans
     });
 
     // reports
